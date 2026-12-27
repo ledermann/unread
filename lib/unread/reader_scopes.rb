@@ -32,15 +32,20 @@ module Unread
         read_marks = ReadMark.quoted_table_name
         sql = <<~SQL.squish
           LEFT JOIN #{read_marks}
-                 ON #{read_marks}.readable_type = :readable_type
+                 ON #{read_marks}.readable_type IN (:readable_types)
                 AND (#{read_marks}.readable_id  = :readable_id OR #{read_marks}.readable_id IS NULL)
+                AND (#{read_marks}.readable_type = :global_type OR #{read_marks}.readable_id IS NOT NULL)
                 AND #{read_marks}.reader_id     = #{quoted_table_name}.#{quoted_primary_key}
                 AND #{read_marks}.reader_type   = :reader_type
                 AND #{read_marks}.timestamp    >= :timestamp
         SQL
 
+        # Global and single read marks have different types if a STI subclass calls acts_as_readable
+        global_type = Internal.readable_parent(readable.class).name
+
         binds = {
-          readable_type: Internal.readable_parent(readable.class).name,
+          readable_types: [global_type, readable.class.polymorphic_name].uniq,
+          global_type:,
           readable_id: readable.id,
           reader_type: base_class.name,
           timestamp: readable.public_send(readable.class.readable_options[:on]),

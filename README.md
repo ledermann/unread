@@ -160,6 +160,13 @@ end
 
 The gem knows a readable class only after Rails loads the class. Without eager loading, which is the default in development, `setup_new_reader` marks only the readable classes that Rails already loaded.
 
+### Inheritance
+
+Subclasses inherit `acts_as_readable`. With single table inheritance, you can call it in the base class or in one or more subclasses. The gem does not support these two cases:
+
+* The base class and one of its subclasses both call `acts_as_readable`. Records that a reader read can then become unread again.
+* An abstract class calls `acts_as_readable`. The scope `have_read` can then return the same reader twice. Call `acts_as_readable` in each concrete class instead.
+
 ## Getting read/unread stats through a relationship
 
 ```ruby

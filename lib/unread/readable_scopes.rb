@@ -47,7 +47,7 @@ module Unread
         SQL
 
         binds = {
-          readable_type: Internal.readable_parent(self).name,
+          readable_type: polymorphic_name,
           reader_id: reader.id,
           reader_type: reader.class.base_class.name,
         }

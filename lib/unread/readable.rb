@@ -72,15 +72,15 @@ module Unread
       end
 
       def reset_read_marks_for_user(reader)
-        readable_type = Internal.readable_parent(self).name
+        readable_class = Internal.readable_parent(self)
 
         ReadMark.transaction do
           # On MySQL, a DELETE without matching rows takes a gap lock. If readers are
           # created concurrently, these locks cause deadlocks on the following INSERT.
-          old_read_marks = reader.read_marks.where(readable_type:)
+          old_read_marks = reader.read_marks.merge(Internal.read_marks_for(readable_class))
           old_read_marks.delete_all if old_read_marks.exists?
 
-          reader.read_marks.create!(readable_type:, timestamp: Time.current)
+          reader.read_marks.create!(readable_type: readable_class.name, timestamp: Time.current)
         end
 
         reader.send(:forget_memoized_read_mark_global)

@@ -30,8 +30,9 @@ module Unread
     # Not every reader needs a cleanup.
     # Look for those readers with more than one read mark
     def readers_to_cleanup(reader_class)
-      reader_ids = ReadMark
-                   .where(readable_type: readable_class.name, reader_type: reader_class.base_class.name)
+      reader_ids = Internal
+                   .read_marks_for(readable_class)
+                   .where(reader_type: reader_class.base_class.name)
                    .group(:reader_id)
                    .having('COUNT(*) > 1')
                    .select(:reader_id)
@@ -42,7 +43,7 @@ module Unread
     def update_read_marks_for_user(reader, timestamp)
       ReadMark.transaction do
         # Delete markers OLDER than the given timestamp
-        reader.read_marks.where(readable_type: readable_class.name).single.older_than(timestamp).delete_all
+        reader.read_marks.merge(Internal.read_marks_for(readable_class)).single.older_than(timestamp).delete_all
 
         # Change the global timestamp for this reader
         read_mark = reader.read_mark_global(readable_class) || reader.read_marks.build(readable_type: readable_class.name)
