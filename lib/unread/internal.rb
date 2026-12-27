@@ -26,12 +26,14 @@ module Unread
       raise 'There is no class using acts_as_reader.' if ReadMark.reader_classes.empty?
     end
 
+    def reader?(object)
+      ReadMark.reader_classes.any? { |klass| object.is_a?(klass) }
+    end
+
     def assert_reader!(reader)
       assert_reader_class!
 
-      unless ReadMark.reader_classes.any? { |klass| reader.is_a?(klass) }
-        raise ArgumentError, "Class #{reader.class.name} is not registered by acts_as_reader."
-      end
+      raise ArgumentError, "Class #{reader.class.name} is not registered by acts_as_reader." unless reader?(reader)
       raise ArgumentError, 'The given reader has no id.' unless reader.id
     end
 

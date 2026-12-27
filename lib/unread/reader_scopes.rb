@@ -8,17 +8,20 @@ module Unread
       end
 
       def have_not_read(readable)
-        join_read_marks(readable).where(ReadMark.table_name => { id: nil })
+        join_read_marks_of_readable(readable).where(reader_table_alias => { id: nil })
       end
 
       def have_read(readable)
-        join_read_marks(readable).where.not(ReadMark.table_name => { id: nil })
+        join_read_marks_of_readable(readable).where.not(reader_table_alias => { id: nil })
       end
 
       def with_read_marks_for(readable)
-        join_read_marks(readable).select(sanitize_sql_array([<<~SQL.squish, readable.class.name, readable.id]))
+        # If the class is also a readable, Readable::Scopes handles a reader as argument
+        return super if defined?(super) && Internal.reader?(readable)
+
+        join_read_marks_of_readable(readable).select(sanitize_sql_array([<<~SQL.squish, readable.class.name, readable.id]))
           #{quoted_table_name}.*,
-          #{ReadMark.quoted_table_name}.id AS read_mark_id,
+          #{adapter_class.quote_table_name(reader_table_alias)}.id AS read_mark_id,
           ? AS read_mark_readable_type,
           ? AS read_mark_readable_id
         SQL
@@ -26,12 +29,20 @@ module Unread
 
       private
 
-      def join_read_marks(readable)
+      # If the class is also a readable, Readable::Scopes joins the same table.
+      # With a separate name, the scopes of both roles can be combined.
+      def reader_table_alias
+        Internal.readable_parent(self) ? 'reader_read_marks' : ReadMark.table_name
+      end
+
+      def join_read_marks_of_readable(readable)
         Internal.assert_readable!(readable)
 
-        read_marks = ReadMark.quoted_table_name
+        read_marks = adapter_class.quote_table_name(reader_table_alias)
+        table = ReadMark.quoted_table_name
+        table = "#{table} #{read_marks}" unless table == read_marks
         sql = <<~SQL.squish
-          LEFT JOIN #{read_marks}
+          LEFT JOIN #{table}
                  ON #{read_marks}.readable_type IN (:readable_types)
                 AND (#{read_marks}.readable_id  = :readable_id OR #{read_marks}.readable_id IS NULL)
                 AND (#{read_marks}.readable_type = :global_type OR #{read_marks}.readable_id IS NOT NULL)

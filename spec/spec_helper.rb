@@ -18,6 +18,7 @@ Dir[File.join(__dir__, 'support/**/*.rb')].each { |file| require file }
 RSpec.configure do |config|
   config.include ActiveSupport::Testing::TimeHelpers
   config.include TimeHelpers
+  config.include ModelHelpers
 
   config.disable_monkey_patching!
   config.order = :random
@@ -25,6 +26,15 @@ RSpec.configure do |config|
 
   config.mock_with :rspec do |mocks|
     mocks.verify_partial_doubles = true
+  end
+
+  # Examples can register temporary classes
+  config.around do |example|
+    classes = [ReadMark.reader_classes, ReadMark.readable_classes]
+    ReadMark.reader_classes, ReadMark.readable_classes = classes.map(&:dup)
+    example.run
+  ensure
+    ReadMark.reader_classes, ReadMark.readable_classes = classes
   end
 
   config.before do

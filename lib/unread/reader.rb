@@ -8,12 +8,12 @@ module Unread
         readable_klass = Internal.readable_parent(klass)
 
         @read_mark_global.fetch(readable_klass) do
-          @read_mark_global[readable_klass] = read_marks.where(readable_type: readable_klass.name).global.first
+          @read_mark_global[readable_klass] = read_marks_as_reader.where(readable_type: readable_klass.name).global.first
         end
       end
 
       def have_read?(readable)
-        if respond_to?(:read_mark_id) && read_mark_id_belongs_to?(readable)
+        if respond_to?(:read_mark_readable_id) && read_mark_of_readable?(readable)
           # For use with scope "with_read_marks_for"
           !read_mark_id.nil?
         else
@@ -32,7 +32,10 @@ module Unread
         @read_mark_global = nil
       end
 
-      def read_mark_id_belongs_to?(readable)
+      def read_mark_of_readable?(readable)
+        # If the scopes of both roles are combined, read_mark_id is ambiguous
+        return false if respond_to?(:read_mark_reader_id)
+
         read_mark_readable_type == readable.class.name &&
           (read_mark_readable_id.nil? || read_mark_readable_id.to_s == readable.id.to_s)
       end

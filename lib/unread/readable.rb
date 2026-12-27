@@ -62,7 +62,7 @@ module Unread
         # The savepoint keeps the outer transaction usable after a unique
         # constraint violation (required by PostgreSQL)
         ReadMark.transaction(requires_new: true) do
-          read_mark = obj.read_marks.find_or_initialize_by(reader:)
+          read_mark = obj.read_marks_as_readable.find_or_initialize_by(reader:)
           read_mark.timestamp = timestamp
           read_mark.save!
         rescue ActiveRecord::RecordNotUnique
@@ -77,10 +77,10 @@ module Unread
         ReadMark.transaction do
           # On MySQL, a DELETE without matching rows takes a gap lock. If readers are
           # created concurrently, these locks cause deadlocks on the following INSERT.
-          old_read_marks = reader.read_marks.merge(Internal.read_marks_for(readable_class))
+          old_read_marks = reader.read_marks_as_reader.merge(Internal.read_marks_for(readable_class))
           old_read_marks.delete_all if old_read_marks.exists?
 
-          reader.read_marks.create!(readable_type: readable_class.name, timestamp: Time.current)
+          reader.read_marks_as_reader.create!(readable_type: readable_class.name, timestamp: Time.current)
         end
 
         reader.send(:forget_memoized_read_mark_global)
@@ -89,7 +89,7 @@ module Unread
 
     module InstanceMethods
       def unread?(reader)
-        if respond_to?(:read_mark_id) && read_mark_id_belongs_to?(reader)
+        if respond_to?(:read_mark_reader_id) && read_mark_of_reader?(reader)
           # For use with scope "with_read_marks_for"
           return false if read_mark_id
 
@@ -110,7 +110,7 @@ module Unread
 
         ReadMark.transaction do
           if unread?(reader)
-            read_mark = read_marks.find_or_initialize_by(reader:)
+            read_mark = read_marks_as_readable.find_or_initialize_by(reader:)
             read_mark.timestamp = public_send(readable_options[:on])
             read_mark.save!
           end
@@ -119,7 +119,10 @@ module Unread
 
       private
 
-      def read_mark_id_belongs_to?(reader)
+      def read_mark_of_reader?(reader)
+        # If the scopes of both roles are combined, read_mark_id is ambiguous
+        return false if respond_to?(:read_mark_readable_id)
+
         read_mark_reader_id.to_s == reader.id.to_s &&
           read_mark_reader_type == reader.class.base_class.name
       end

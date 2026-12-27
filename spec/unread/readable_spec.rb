@@ -188,8 +188,6 @@ RSpec.describe Unread::Readable do
         Document.create!
       end
 
-      after { ReadMark.reader_classes.delete(reader_class) }
-
       it 'does not raise an error' do
         expect { document.mark_as_read!(for: custom_reader) }.not_to raise_error
       end
@@ -207,8 +205,8 @@ RSpec.describe Unread::Readable do
     it 'marks the rest as read when the first record is not unique' do
       Email.mark_as_read! [email], for: reader
 
-      allow(email).to receive_message_chain('read_marks.find_or_initialize_by') # rubocop:disable RSpec/MessageChain
-        .and_return(email.read_marks.build(reader:))
+      allow(email).to receive_message_chain('read_marks_as_readable.find_or_initialize_by') # rubocop:disable RSpec/MessageChain
+        .and_return(email.read_marks_as_readable.build(reader:))
 
       expect do
         Email.mark_as_read! [email, sti_email], for: reader

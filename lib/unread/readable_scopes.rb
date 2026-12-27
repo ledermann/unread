@@ -3,7 +3,7 @@ module Unread
     module Scopes
       def unread_by(reader)
         # readable_id is part of the join condition, so PostgreSQL can use an anti join
-        result = join_read_marks(reader).where(ReadMark.table_name => { readable_id: nil })
+        result = join_read_marks_of_reader(reader).where(ReadMark.table_name => { readable_id: nil })
 
         if (global_timestamp = reader.read_mark_global(self)&.timestamp)
           result.where("#{quoted_readable_column} > ?", global_timestamp)
@@ -13,7 +13,7 @@ module Unread
       end
 
       def read_by(reader)
-        result = join_read_marks(reader)
+        result = join_read_marks_of_reader(reader)
         read_mark_id = "#{ReadMark.quoted_table_name}.id"
 
         if (global_timestamp = reader.read_mark_global(self)&.timestamp)
@@ -24,7 +24,10 @@ module Unread
       end
 
       def with_read_marks_for(reader)
-        join_read_marks(reader).select(sanitize_sql_array([<<~SQL.squish, reader.class.base_class.name, reader.id]))
+        # If the class is also a reader, Reader::Scopes handles all other arguments
+        return super if defined?(super) && !Internal.reader?(reader)
+
+        join_read_marks_of_reader(reader).select(sanitize_sql_array([<<~SQL.squish, reader.class.base_class.name, reader.id]))
           #{quoted_table_name}.*,
           #{ReadMark.quoted_table_name}.id AS read_mark_id,
           ? AS read_mark_reader_type,
@@ -34,7 +37,7 @@ module Unread
 
       private
 
-      def join_read_marks(reader)
+      def join_read_marks_of_reader(reader)
         Internal.assert_reader!(reader)
 
         read_marks = ReadMark.quoted_table_name

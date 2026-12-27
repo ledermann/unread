@@ -10,29 +10,11 @@ RSpec.describe Unread::Readable do
     note.mark_as_read! for: reader
   end
 
-  around do |example|
-    readable_classes = ReadMark.readable_classes
-    ReadMark.readable_classes = []
-    example.run
-  ensure
-    ReadMark.readable_classes = readable_classes
-  end
-
   prepend_before do
-    post = Class.new(ActiveRecord::Base) do
-      self.table_name = 'documents'
-      self.primary_key = 'uid'
-    end
-    stub_const('Post', post)
+    ReadMark.readable_classes = []
 
-    %w[Article Note].each do |name|
-      stub_const(name, Class.new(Post)).acts_as_readable on: :created_at
-    end
-  end
-
-  def create_later(klass)
-    wait
-    klass.create!
+    define_model('Post')
+    %w[Article Note].each { |name| define_model(name, Post) { acts_as_readable on: :created_at } }
   end
 
   it 'marks a single object as read' do

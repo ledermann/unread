@@ -57,10 +57,11 @@ module Unread
     def update_read_marks_for_user(reader, timestamp)
       ReadMark.transaction do
         # Delete markers OLDER than the given timestamp
-        reader.read_marks.merge(Internal.read_marks_for(readable_class)).single.older_than(timestamp).delete_all
+        reader.read_marks_as_reader.merge(Internal.read_marks_for(readable_class)).single.older_than(timestamp).delete_all
 
         # Change the global timestamp for this reader
-        read_mark = reader.read_mark_global(readable_class) || reader.read_marks.build(readable_type: readable_class.name)
+        read_mark = reader.read_mark_global(readable_class) ||
+                    reader.read_marks_as_reader.build(readable_type: readable_class.name)
         read_mark.update!(timestamp: timestamp - 1.second)
       end
     end

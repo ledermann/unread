@@ -160,6 +160,31 @@ end
 
 The gem knows a readable class only after Rails loads the class. Without eager loading, which is the default in development, `setup_new_reader` marks only the readable classes that Rails already loaded.
 
+### A model that is both reader and readable
+
+A model can call both `acts_as_reader` and `acts_as_readable`. For example, administrators can see which users are new. If only some of the records are readers, call `acts_as_reader` in a subclass:
+
+```ruby
+class User < ApplicationRecord
+  acts_as_readable on: :created_at
+end
+
+class Admin < User
+  acts_as_reader
+end
+
+admin = Admin.create!
+user = User.create!
+
+User.unread_by(admin)
+# => [ user ]
+```
+
+In such a model, some names have two possible meanings:
+
+* If you give a reader to `with_read_marks_for`, the scope returns the records with the read status for this reader. To get the readers of a record, use `have_read` and `have_not_read`.
+* The association `read_marks` belongs to the role that you declare first. To be explicit, use the methods `read_marks_as_reader` and `read_marks_as_readable`. For the first role, you can use only the name `read_marks` in `includes` or `joins`.
+
 ### Inheritance
 
 Subclasses inherit `acts_as_readable`. With single table inheritance, you can call it in the base class or in one or more subclasses. The gem does not support these two cases:
