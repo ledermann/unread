@@ -1,5 +1,7 @@
 module Unread
   class GarbageCollector
+    BATCH_SIZE = 1000
+
     def initialize(readable_class)
       @readable_class = Internal.readable_parent(readable_class)
     end
@@ -7,13 +9,8 @@ module Unread
 
     def run!
       ReadMark.reader_classes.each do |reader_class|
-        readers_to_cleanup(reader_class).find_each do |reader|
-          oldest_timestamp = readable_class
-                             .read_scope(reader)
-                             .unread_by(reader)
-                             .minimum(readable_class.readable_options[:on])
-
-          if oldest_timestamp
+        each_reader_to_cleanup(reader_class) do |reader|
+          if (oldest_timestamp = oldest_unread_timestamp(reader))
             # There are unread items, so update the global read_mark for this reader to the oldest
             # unread item and delete older read_marks
             update_read_marks_for_user(reader, oldest_timestamp)
@@ -29,15 +26,32 @@ module Unread
 
     # Not every reader needs a cleanup.
     # Look for those readers with more than one read mark
-    def readers_to_cleanup(reader_class)
+    def each_reader_to_cleanup(reader_class, &block)
       reader_ids = Internal
                    .read_marks_for(readable_class)
                    .where(reader_type: reader_class.base_class.name)
                    .group(:reader_id)
                    .having('COUNT(*) > 1')
-                   .select(:reader_id)
+                   .pluck(:reader_id)
 
-      reader_class.reader_scope.where(reader_class.primary_key => reader_ids)
+      # Load the ids only once. As a subquery, the grouping would run again for each batch.
+      # Ruby 3.3.0 cannot forward an anonymous block from within another block, so it has a name.
+      reader_ids.each_slice(BATCH_SIZE) do |ids|
+        reader_class.reader_scope.where(reader_class.primary_key => ids).each(&block)
+      end
+    end
+
+    # With an index on the column, the database can stop at the first unread item.
+    # MIN() would read all items that are newer than the global read mark.
+    def oldest_unread_timestamp(reader)
+      column = readable_class.readable_options[:on]
+
+      readable_class
+        .read_scope(reader)
+        .unread_by(reader)
+        .where.not(column => nil)
+        .reorder(column => :asc)
+        .pick(column)
     end
 
     def update_read_marks_for_user(reader, timestamp)

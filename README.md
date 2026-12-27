@@ -223,7 +223,7 @@ LEFT JOIN read_marks ON read_marks.readable_type = 'Message'
                     AND read_marks.reader_id = 42
                     AND read_marks.reader_type = 'User'
                     AND read_marks.timestamp >= messages.created_at
-WHERE read_marks.id IS NULL
+WHERE read_marks.readable_id IS NULL
 AND messages.created_at > '2010-10-20 08:50:00'
 ```
 

@@ -54,6 +54,7 @@ module Database
         t.string :type
         t.string :subject
         t.text :content
+        t.datetime :published_at
         t.timestamps
       end
     end

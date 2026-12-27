@@ -2,7 +2,8 @@ module Unread
   module Readable
     module Scopes
       def unread_by(reader)
-        result = join_read_marks(reader).where(ReadMark.table_name => { id: nil })
+        # readable_id is part of the join condition, so PostgreSQL can use an anti join
+        result = join_read_marks(reader).where(ReadMark.table_name => { readable_id: nil })
 
         if (global_timestamp = reader.read_mark_global(self)&.timestamp)
           result.where("#{quoted_readable_column} > ?", global_timestamp)
