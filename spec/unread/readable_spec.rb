@@ -258,6 +258,17 @@ RSpec.describe Unread::Readable do
       expect(reader.read_marks.single).to be_empty
     end
 
+    # On MySQL, a DELETE without matching rows can cause deadlocks between concurrent transactions
+    it 'does not send a DELETE for a new reader' do
+      queries = []
+      collector = ->(*, payload) { queries << payload[:sql] }
+
+      ActiveSupport::Notifications.subscribed(collector, 'sql.active_record') { Reader.create! }
+
+      expect(queries.grep(/\AINSERT INTO .read_marks/)).not_to be_empty
+      expect(queries.grep(/\ADELETE/)).to be_empty
+    end
+
     it 'resets the memoized global read mark' do
       read_mark_global = reader.read_mark_global(Email)
 
